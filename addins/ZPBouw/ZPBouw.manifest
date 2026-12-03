@@ -1,0 +1,9 @@
+{
+	"autodeskProduct": "Fusion360",
+	"type": "addin",
+	"author": "",
+	"description": {"": "Bouwt/opent ontwerpen en draait scripts via opdrachtbestanden in %USERPROFILE%\\ZP-bouw"},
+	"supportedOS": "windows|mac",
+	"editEnabled": true,
+	"runOnStartup": true
+}
