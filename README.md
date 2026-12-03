@@ -75,6 +75,18 @@ Dat zet in `autodesk_fusion_launcher.sh`:
 export QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing"
 ```
 
+en sinds **Fusion 2706** ook:
+
+```bash
+export NEUTRON_CHROME_DISABLE_GPU=1 NEUTRON_CHROME_DISABLE_ACCELERATED_COMPOSITING=1 \
+       NEUTRON_CHROME_DISABLE_GPU_RASTERIZATION=1 NEUTRON_CHROME_DISABLE_ACCELERATED_2D_CANVAS=1
+```
+
+Fusion 2706 bouwt `QTWEBENGINE_CHROMIUM_FLAGS` zelf op (log: `Chromium Graphics: Automatic`)
+en overschrijft die van ons; de fouten kwamen dan terug (16.000x in een paar minuten). Zijn
+eigen `NEUTRON_CHROME_DISABLE_*`-variabelen leest hij wel. Draai je het script opnieuw, dan
+vervangt het een oudere versie van de fix in de launcher.
+
 Alleen de interface wordt door de CPU getekend; het 3D-canvas houdt zijn eigen GPU-driver.
 In `HKCU\Environment` zetten werkt **niet** — Fusion pikt het daar niet op, het moet in de
 omgeving van de launcher. Herinstalleer je via de wizard, draai het script dan opnieuw.
@@ -227,3 +239,46 @@ copyright (c) 2020-2026 — ongewijzigd meegeleverd, met licentie in `vendor/LIC
 Upstream: https://github.com/cryinkfly/Autodesk-Fusion-360-for-Linux
 
 De fix-scripts en `install.sh` in deze repo zijn eigen werk.
+
+## Twee GPU's: DXVK op de kaart waar je scherm aan hangt
+
+Met twee videokaarten (bijv. Intel onboard + losse AMD) kiest DXVK de eerste die Vulkan heeft,
+niet die waar je schermen aan hangen. Het beeld komt dan niet op je scherm. Kijk aan welke kaart
+je schermen hangen (`/sys/class/drm/card*-*/status`, `lspci -k`) en zet in de launcher bijv.:
+
+```bash
+export DXVK_FILTER_DEVICE_NAME="Intel"
+```
+
+Lukt het met DXVK niet, dan tekent `./fix-fusion-dxvk.sh --revert` (OpenGL) ook goed via de
+kaart van je scherm.
+
+## Leeg tekenvlak na het openen van een .f3d
+
+Zie je na het openen of importeren niets, ook geen model in *Fit* (F6)? Dan heeft Fusion de
+geometrie niet doorgerekend (bounding box 0). *Compute All* (tijdlijn, rechtsklik) of de
+API (`design.computeAll()` + `viewport.fit()`) lost het op; daarna opslaan.
+
+## ZPBouw: Fusion aansturen vanuit Linux
+
+```bash
+./install-zpbouw.sh             # add-in installeren, Fusion herstarten
+./install-zpbouw.sh --remove
+```
+
+Add-in die met Fusion meestart en kijkt naar opdrachtbestanden in
+`drive_c/users/$USER/ZP-bouw` in de prefix:
+
+| Bestand | Wat |
+| --- | --- |
+| `BOUW_F3D` (regel 1 = Naam) | bij het opstarten `ZP-bouw/<Naam>/<Naam>.py` (`bouw(app)`) draaien en `<Naam>.f3d` exporteren |
+| `OPEN_F3D` (regel 1 = Windows-pad) | een `.f3d` openen, doorrekenen en passend in beeld zetten |
+| `RUN.py` | Python in Fusion uitvoeren (`app`, `adsk`, `print`); uitvoer in `RUN.out` |
+
+Log: `ZP-bouw/bouw_f3d.log`. Zo kan een script (of Claude Code) een ontwerp met volledige
+tijdlijn bouwen, opslaan in een Fusion-project of een plaatje van het canvas maken
+(`app.activeViewport.saveAsImageFile`), zonder te klikken.
+
+Openen vanaf `Z:\` (de Linux-root) faalt met `InternalValidationError`; gebruik een pad onder
+`C:\users\<naam>` (met de home-folder-fix is `C:\users\<naam>\Documents` je echte `~/Documents`).
+Alleen lokaal gebruiken: wie in die map kan schrijven, kan code in Fusion draaien.
